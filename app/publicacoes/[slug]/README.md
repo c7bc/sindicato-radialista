@@ -1,97 +1,13 @@
-# Página de Publicação - Cache Configuration
+# Publicações do sindicato
 
-Esta página utiliza o novo sistema de cache do Next.js 16 com `cacheComponents`.
+O Payload CMS reúne conteúdo de vários sites. A listagem, os parâmetros gerados no build e a leitura de uma publicação filtram pelo site configurado e pelo status publicado. A página de uma publicação usa também o slug da rota e limita a consulta a um resultado. Quando o site ou a publicação estiver ausente, o Next.js usa a página de conteúdo indisponível.
 
-## Arquitetura
+A listagem em /publicacoes carrega até 100 publicações recentes. A busca do cabeçalho abre essa página com a consulta no parâmetro q. A lista aplica o termo ao título, ignorando acentos e maiúsculas, e preserva os filtros de categoria e a paginação. A leitura da consulta ocorre dentro de Suspense. O restante da página pode ser pré-renderizado e os dados do CMS usam o perfil de cache days.
 
-A página está dividida em duas partes:
+O webhook do CMS está em app/api/revalidate. A coleção posts invalida a tag de publicações e os caminhos associados, incluindo o detalhe quando chega um slug. A configuração do webhook usa uma credencial compartilhada entre o Payload e o frontend.
 
-1. **`PublicationPage`** (não cacheado) - Componente principal que renderiza Header, Footer e gerencia o Suspense
-2. **`PublicationContent`** (cacheado) - Conteúdo principal da página com 6 horas de TTL
+## Verificar localmente
 
-Essa separação garante que:
-- Header e Footer permanecem dinâmicos (sem cache)
-- O conteúdo da publicação é cacheado eficientemente
-- Não há bloqueio de renderização por dados não cacheados
-
-## Configuração de Cache
-
-### TTL (Time To Live)
-A página está configurada com **6 horas de TTL** usando `cacheLife`:
-
-```typescript
-cacheLife({
-  stale: 21600,     // 6 horas - conteúdo permanece fresco no cliente
-  revalidate: 3600, // 1 hora - revalidação em background
-  expire: 43200,    // 12 horas - expiração absoluta
-})
-```
-
-### Como Funciona
-
-1. **stale (21600s = 6h)**: O conteúdo é considerado "fresco" por 6 horas no cliente
-2. **revalidate (3600s = 1h)**: A cada 1 hora, Next.js revalida o conteúdo em background
-3. **expire (43200s = 12h)**: Após 12 horas, o cache expira completamente
-
-## Cache Tags
-
-Cada publicação tem duas tags de cache:
-- `publications` - Tag geral para todas as publicações
-- `publication-{slug}` - Tag específica para cada publicação
-
-## Revalidação On-Demand
-
-### Revalidar Uma Publicação Específica
-
-```typescript
-import { revalidatePublication } from '@/app/actions/revalidate-publications';
-
-// Revalidar apenas uma publicação
-await revalidatePublication('direitos-trabalhistas-radiodifusao');
-```
-
-### Revalidar Todas as Publicações
-
-```typescript
-import { revalidateAllPublications } from '@/app/actions/revalidate-publications';
-
-// Revalidar todas as publicações de uma vez
-await revalidateAllPublications();
-```
-
-### Exemplo: Webhook do CMS
-
-```typescript
-// app/api/revalidate/route.ts
-import { revalidatePublication } from '@/app/actions/revalidate-publications';
-import { NextRequest } from 'next/server';
-
-export async function POST(request: NextRequest) {
-  const { slug, secret } = await request.json();
-
-  // Verificar token de segurança
-  if (secret !== process.env.REVALIDATE_SECRET) {
-    return Response.json({ message: 'Invalid token' }, { status: 401 });
-  }
-
-  // Revalidar a publicação
-  await revalidatePublication(slug);
-
-  return Response.json({ revalidated: true, now: Date.now() });
-}
-```
-
-## Benefícios
-
-✅ **Performance**: Conteúdo servido do cache por 6 horas
-✅ **Atualização**: Revalidação em background a cada 1 hora
-✅ **Controle**: Revalidação on-demand quando necessário
-✅ **Flexibilidade**: Tags permitem invalidação granular
-
-## Próximos Passos
-
-Quando integrar com um CMS:
-1. Substituir `MOCK_PUBLICATIONS` por chamadas ao CMS
-2. Adicionar webhooks do CMS para revalidação automática
-3. Implementar ISR (Incremental Static Regeneration) se necessário
-4. Considerar usar `generateStaticParams` para pre-renderizar rotas populares
+- Use um Payload de desenvolvimento com publicações de dois sites. Confirme que a listagem e o acesso por slug retornam só conteúdo publicado do site configurado.
+- Digite no cabeçalho um título sem acentos. Confirme o termo no campo da lista e compare os resultados com a consulta sem filtro.
+- Navegue na paginação pelo teclado e confirme a página atual. Altere a busca ou a categoria e confira a volta à primeira página.

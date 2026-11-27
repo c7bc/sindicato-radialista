@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import { PUBLICATION_QUERY_LIMIT } from "@/lib/publication-search";
 import type { NavItem, PayloadMedia } from "@/types/payload";
 import { resolveMediaUrl } from "@/lib/resolve-media-url";
 
@@ -87,14 +88,16 @@ export default function Header({
             )}
 
             {/* Search */}
-            <form action="/publicacoes" method="get" className="hidden sm:flex items-center ml-2">
+            <form action="/publicacoes" method="get" role="search" aria-label="Busca do cabeçalho" className="hidden sm:flex items-center ml-2">
               <input
-                type="text"
+                type="search"
                 name="q"
+                aria-label="Buscar no site"
+                maxLength={PUBLICATION_QUERY_LIMIT}
                 placeholder="Busca..."
-                className="h-6 bg-[#e9e9e9] border-0 px-2 text-[13px] text-[#999] outline-none w-32 focus:w-44 transition-all"
+                className="h-8 w-36 bg-[#e9e9e9] border-0 pl-2 pr-8 text-[13px] text-gray-700 focus:w-44 focus-visible:outline-2 focus-visible:outline-brand-600 transition-all"
               />
-              <button type="submit" className="bg-transparent -ml-6 text-[#bababa] hover:text-brand-600">
+              <button type="submit" aria-label="Buscar" className="bg-transparent -ml-7 p-1 text-gray-600 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-600">
                 <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>

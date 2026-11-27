@@ -25,15 +25,7 @@ import {
 
 import { lexicalToHtml } from '@/lib/lexical-to-html';
 
-import type {
-  NavItem,
-  FooterContent,
-  CTAContent,
-  AnnouncementContent,
-  NewsItem,
-  PayloadPost,
-  PayloadCategory,
-} from '@/types/payload';
+import type { CTAContent, AnnouncementContent, PayloadCategory } from '@/types/payload';
 
 const defaultCTAContent: CTAContent = {
   title: "Junte-se à luta pelos direitos dos radialistas",
@@ -55,16 +47,6 @@ const defaultAnnouncementContent: AnnouncementContent = {
   primaryButtonHref: "/newsletter",
 };
 
-const defaultNavItems: NavItem[] = [
-  { label: "INÍCIO", href: "/" },
-  { label: "SINDICATO", href: "/sindicato" },
-  { label: "JURÍDICO", href: "/juridico" },
-  { label: "PUBLICAÇÕES", href: "/publicacoes" },
-  { label: "SERVIÇOS", href: "/servicos" },
-  { label: "NEWSLETTER", href: "/newsletter" },
-  { label: "CONTATO", href: "/contato" },
-];
-
 export async function generateStaticParams() {
   try {
     const site = await getSiteData();
@@ -85,31 +67,25 @@ export default async function PublicationPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
 
   const site = await getSiteData();
-  const post = await getPostBySlug(slug);
+  if (!site) notFound();
 
+  const post = await getPostBySlug(site.id, slug);
   if (!post) notFound();
 
-  let navItems: NavItem[] = defaultNavItems;
-  let footerContent: FooterContent | undefined;
-  let relatedPosts: PayloadPost[] = [];
-  let ctaContent: CTAContent = defaultCTAContent;
-  let announcementContent: AnnouncementContent = defaultAnnouncementContent;
-  let recentNewsItems: NewsItem[] = [];
-
-  if (site) {
-    navItems = getNavItems(site);
-    footerContent = transformSiteToFooterContent(site);
-
-    const allPosts = await getLatestPosts(site.id, 20);
-    relatedPosts = allPosts.filter(p => p.slug !== slug).slice(0, 3);
-    recentNewsItems = allPosts.filter(p => p.slug !== slug).slice(0, 5).map(transformPostToNewsItem);
-
-    const ctaSections = await getCTASections(site.id, 'sindicato');
-    if (ctaSections.length > 0) ctaContent = transformCTAToContent(ctaSections[0]);
-
-    const announcements = await getAnnouncementCards(site.id, 'sindicato');
-    if (announcements.length > 0) announcementContent = transformAnnouncementToContent(announcements[0]);
-  }
+  const [allPosts, ctaSections, announcements] = await Promise.all([
+    getLatestPosts(site.id, 20),
+    getCTASections(site.id, 'sindicato'),
+    getAnnouncementCards(site.id, 'sindicato'),
+  ]);
+  const navItems = getNavItems(site);
+  const footerContent = transformSiteToFooterContent(site);
+  const nearbyPosts = allPosts.filter((item) => item.slug !== slug);
+  const relatedPosts = nearbyPosts.slice(0, 3);
+  const recentNewsItems = nearbyPosts.slice(0, 5).map(transformPostToNewsItem);
+  const ctaContent = ctaSections.length ? transformCTAToContent(ctaSections[0]) : defaultCTAContent;
+  const announcementContent = announcements.length
+    ? transformAnnouncementToContent(announcements[0])
+    : defaultAnnouncementContent;
 
   const imageUrl = getImageUrl(post.heroImage, 'large');
   const date = formatDate(post.publishedAt || post.createdAt);
@@ -153,7 +129,7 @@ export default async function PublicationPage({ params }: { params: Promise<{ sl
       </div>
 
       {/* Main: col-8 article + col-4 sidebar */}
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto max-w-7xl px-6 py-8">
         <div className="flex flex-col lg:flex-row lg:items-start gap-8">
 
           {/* Article - 2/3 */}
@@ -259,7 +235,7 @@ export default async function PublicationPage({ params }: { params: Promise<{ sl
             />
           </aside>
         </div>
-      </div>
+      </main>
 
       <Footer content={footerContent} navItems={navItems} contact={site?.contact} />
     </div>

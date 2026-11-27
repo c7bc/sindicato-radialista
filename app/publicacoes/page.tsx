@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
@@ -5,6 +6,7 @@ import Breadcrumb from '@/components/breadcrumb';
 import PageTitle from '@/components/page-title';
 import PublicationsGridV2 from '@/components/publications-grid-v2';
 import Sidebar from '@/components/sidebar';
+import { readPublicationQuery } from '@/lib/publication-search';
 
 import {
   getSiteData,
@@ -59,7 +61,7 @@ const defaultAnnouncementContent: AnnouncementContent = {
   primaryButtonHref: '/newsletter',
 };
 
-export default async function PublicacoesPage() {
+async function getPublicacoes() {
   'use cache';
   cacheLife('days');
   cacheTag('publicacoes-page', 'posts');
@@ -76,15 +78,39 @@ export default async function PublicacoesPage() {
     navItems = getNavItems(site);
     footerContent = transformSiteToFooterContent(site);
 
-    const posts = await getLatestPosts(site.id, 100);
+    const [posts, ctaSections, announcements] = await Promise.all([
+      getLatestPosts(site.id, 100),
+      getCTASections(site.id, 'sindicato'),
+      getAnnouncementCards(site.id, 'sindicato'),
+    ]);
     allNewsItems = posts.map(transformPostToNewsItem);
-
-    const ctaSections = await getCTASections(site.id, 'sindicato');
     if (ctaSections.length > 0) ctaContent = transformCTAToContent(ctaSections[0]);
-
-    const announcements = await getAnnouncementCards(site.id, 'sindicato');
     if (announcements.length > 0) announcementContent = transformAnnouncementToContent(announcements[0]);
   }
+
+  return { site, navItems, footerContent, ctaContent, announcementContent, allNewsItems };
+}
+
+type SearchParams = Promise<{ q?: string | string[] }>;
+
+async function PublicationResults({ searchParams, publications, categories }: {
+  searchParams: SearchParams;
+  publications: NewsItem[];
+  categories: string[];
+}) {
+  const initialSearch = readPublicationQuery((await searchParams).q);
+  return (
+    <PublicationsGridV2
+      key={initialSearch}
+      publications={publications}
+      categories={categories}
+      initialSearch={initialSearch}
+    />
+  );
+}
+
+export default async function PublicacoesPage({ searchParams }: { searchParams: SearchParams }) {
+  const { site, navItems, footerContent, ctaContent, announcementContent, allNewsItems } = await getPublicacoes();
 
   const socialLinks = footerContent?.socialLinks || {};
   const latestNewsTitles = allNewsItems.slice(0, 8).map(n => ({ title: n.title, href: n.link }));
@@ -98,7 +124,7 @@ export default async function PublicacoesPage() {
 
       <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Publicações' }]} />
 
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto max-w-7xl px-6 py-8">
         <div className="flex flex-col lg:flex-row lg:items-start gap-8">
           <div className="lg:w-2/3">
             <PageTitle
@@ -106,13 +132,13 @@ export default async function PublicacoesPage() {
               description="Notícias, artigos, revistas e cartilhas publicadas pelo sindicato."
             />
 
-            <PublicationsGridV2
-              publications={allNewsItems}
-              categories={categoriesList}
-              itemsPerPage={8}
-              showSearch={true}
-              showFilters={true}
-            />
+            <Suspense fallback={<p role="status" className="min-h-32 py-4 text-sm text-gray-600">Carregando publicações…</p>}>
+              <PublicationResults
+                searchParams={searchParams}
+                publications={allNewsItems}
+                categories={categoriesList}
+              />
+            </Suspense>
           </div>
 
           <aside className="lg:w-1/3">
@@ -123,7 +149,7 @@ export default async function PublicacoesPage() {
             />
           </aside>
         </div>
-      </div>
+      </main>
 
       <Footer content={footerContent} navItems={navItems} contact={site?.contact} />
     </div>

@@ -185,8 +185,11 @@ export async function getAnnouncementCards(
   }
 }
 
-// Get single post by slug
-export async function getPostBySlug(slug: string): Promise<PayloadPost | null> {
+// Get the published post within the same site scope as the lists.
+export async function getPostBySlug(
+  siteId: string | number,
+  slug: string,
+): Promise<PayloadPost | null> {
   'use cache'
   cacheLife('days')
   cacheTag('posts')
@@ -194,7 +197,9 @@ export async function getPostBySlug(slug: string): Promise<PayloadPost | null> {
   try {
     const params = new URLSearchParams({
       'where[slug][equals]': slug,
+      'where[sites][in]': String(siteId),
       'where[_status][equals]': 'published',
+      limit: '1',
       depth: '2',
     })
 

@@ -1,7 +1,6 @@
 import type {
   PayloadPost,
   PayloadMedia,
-  PayloadCategory,
   PayloadSite,
   PayloadCTASection,
   PayloadAnnouncementCard,
@@ -74,9 +73,7 @@ export function getCategoryName(post: PayloadPost): string {
   if (!post.categories || post.categories.length === 0) return 'Geral'
 
   const category = post.categories[0]
-  if (typeof category === 'string') return 'Geral'
-
-  return (category as PayloadCategory).title
+  return typeof category === 'object' && category?.title ? category.title : 'Geral'
 }
 
 // Extract plain text from Lexical rich text content

@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import Image from "next/image";
 import type { FooterContent, NavItem } from "@/types/payload";
 
@@ -31,7 +32,9 @@ const defaultContent: FooterContent = {
   },
 };
 
-export default function Footer({ content, navItems, contact }: FooterProps) {
+export default async function Footer({ content, navItems, contact }: FooterProps) {
+  "use cache";
+  cacheLife("days");
   const data = content || defaultContent;
   const links = navItems || data.navItems;
 

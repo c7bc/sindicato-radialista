@@ -166,6 +166,12 @@ bun lint         # Executa ESLint
 
 ---
 
+## Revisão do frontend editorial
+
+Com Node.js 24, instale com npm ci e rode npm run typecheck, npm test e npm run build.
+
+A busca do cabeçalho leva a /publicacoes com o termo na URL. A lista busca títulos das publicações recentes ignorando acentos. Os detalhes consultam as publicações do site atual.
+
 ## 📄 Páginas e Funcionalidades
 
 ### Sistema de Publicações (`/publicacoes/[slug]`)
