@@ -5,8 +5,8 @@
 
   ### Plataforma digital moderna para representação e defesa dos direitos dos profissionais de radiodifusão
 
-  [![Next.js](https://img.shields.io/badge/Next.js-16.0-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-  [![React](https://img.shields.io/badge/React-19.2-blue?style=for-the-badge&logo=react)](https://reactjs.org/)
+  [![Next.js](https://img.shields.io/badge/Next.js-16.4-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+  [![React](https://img.shields.io/badge/React-19.3-blue?style=for-the-badge&logo=react)](https://reactjs.org/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
   [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 
@@ -34,8 +34,8 @@ O **Sindicato dos Radialistas do Pará** é uma plataforma web institucional des
 ## 🚀 Tecnologias Utilizadas
 
 ### Core
-- **[Next.js 16.0.1](https://nextjs.org/)** - Framework React com App Router e Cache Components
-- **[React 19.2](https://reactjs.org/)** - Biblioteca para construção de interfaces
+- **[Next.js 16.4](https://nextjs.org/)** - Framework React com App Router e Cache Components
+- **[React 19.3](https://reactjs.org/)** - Biblioteca para construção de interfaces
 - **[TypeScript 5](https://www.typescriptlang.org/)** - Tipagem estática para JavaScript
 
 ### Estilização
@@ -57,34 +57,21 @@ O **Sindicato dos Radialistas do Pará** é uma plataforma web institucional des
 
 ## 📦 Instalação e Configuração
 
-### Pré-requisitos
+Use Node.js 24 e npm.
 
-- Node.js 20.x ou superior
-- Bun 1.x (recomendado) ou npm/yarn/pnpm
+    npm ci
+    npm run dev -- --port 3001
 
-### Instalação
+Abra http://localhost:3001. O CMS de desenvolvimento usa a porta 3000 por padrão. Configure uma instância Payload CMS com o site de exemplo e indique a URL e o slug em .env.local, usando NEXT_PUBLIC_API_URL e SITE_SLUG.
 
-1. Clone o repositório:
-```bash
-git clone https://github.com/c7bc/sindicato-radialista.git
-cd sindicato-radialista
-```
+### Verificação local
 
-2. Instale as dependências:
-```bash
-bun install
-# ou
-npm install
-```
+    npm run lint
+    npm run typecheck
+    npm test
+    npm run build
 
-3. Execute o servidor de desenvolvimento:
-```bash
-bun dev
-# ou
-npm run dev
-```
-
-4. Abra [http://localhost:3000](http://localhost:3000) no navegador
+Os testes usam dados sintéticos. A consulta de denúncias depende de uma integração autorizada no CMS. O acesso à coleção permanece protegido e erros upstream são tratados como indisponibilidade.
 
 ---
 
@@ -150,19 +137,14 @@ O projeto utiliza um design system baseado em Tailwind CSS com tokens customizad
 
 ---
 
-## 🔧 Scripts Disponíveis
+## 🔧 Scripts disponíveis
 
-```bash
-# Desenvolvimento
-bun dev          # Inicia servidor de desenvolvimento
-
-# Build
-bun run build    # Gera build de produção
-bun start        # Inicia servidor de produção
-
-# Linting
-bun lint         # Executa ESLint
-```
+    npm run dev        # Servidor de desenvolvimento
+    npm run lint       # ESLint
+    npm run typecheck  # TypeScript
+    npm test           # Regressões do fluxo de denúncia
+    npm run build      # Build de produção
+    npm start          # Servidor de produção
 
 ---
 
@@ -261,7 +243,7 @@ Contribuições são bem-vindas! Para contribuir:
 
 ## 📝 Licença
 
-Este projeto é privado e pertence ao **Sindicato dos Radialistas do Pará**.
+O projeto pertence ao **Sindicato dos Radialistas do Pará**. Todos os direitos reservados.
 
 ---
 

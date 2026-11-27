@@ -1,27 +1,31 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 interface ShareButtonsProps {
   url: string;
   title: string;
 }
 
+function getOrigin() {
+  return window.location.origin;
+}
+
+function subscribeToOrigin() {
+  // The origin is constant for the lifetime of the document.
+  return () => {};
+}
+
 export default function ShareButtons({ url, title }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false);
-  const [shareUrl, setShareUrl] = useState(url);
+  const origin = useSyncExternalStore(subscribeToOrigin, getOrigin, () => null);
+  const shareUrl = origin ? new URL(url, origin).href : null;
 
-  // Update share URL on client-side to get full URL
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setShareUrl(window.location.href);
-    }
-  }, []);
-
-  const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedUrl = encodeURIComponent(shareUrl ?? "");
   const encodedTitle = encodeURIComponent(title);
 
   const handleCopyLink = async () => {
+    if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
@@ -81,7 +85,8 @@ export default function ShareButtons({ url, title }: ShareButtonsProps) {
         {shareLinks.map((link) => (
           <a
             key={link.name}
-            href={link.url}
+            href={shareUrl ? link.url : undefined}
+            aria-disabled={!shareUrl}
             target="_blank"
             rel="noopener noreferrer"
             className={`flex items-center gap-2 rounded px-4 py-2 text-sm font-medium text-white transition duration-200 ${link.bgColor}`}
@@ -93,8 +98,9 @@ export default function ShareButtons({ url, title }: ShareButtonsProps) {
         ))}
         <button
           onClick={handleCopyLink}
+          disabled={!shareUrl}
           className="flex items-center gap-2 rounded bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition duration-200 hover:bg-gray-300"
-          aria-label="Copiar link"
+          aria-label={copied ? "Link copiado" : "Copiar link"}
         >
           {copied ? (
             <>

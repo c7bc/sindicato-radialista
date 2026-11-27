@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, FormEvent } from 'react'
+import { lerAndamento, lerProtocolo } from '@/lib/denuncia'
 import type { DenunciaStatus } from '@/types/payload'
 
 const statusLabels: Record<DenunciaStatus, { label: string; color: string }> = {
@@ -19,12 +20,7 @@ const statusDescriptions: Record<DenunciaStatus, string> = {
   'arquivada': 'Sua denúncia foi arquivada.',
 }
 
-interface Result {
-  protocolo: string
-  status: DenunciaStatus
-  updatedAt: string
-  createdAt: string
-}
+type Result = NonNullable<ReturnType<typeof lerAndamento>>
 
 export default function AcompanharForm() {
   const [protocolo, setProtocolo] = useState('')
@@ -34,12 +30,13 @@ export default function AcompanharForm() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (loading) return
     setError(null)
     setResult(null)
 
-    const proto = protocolo.trim().toUpperCase()
+    const proto = lerProtocolo(protocolo)
     if (!proto) {
-      setError('Informe o número do protocolo.')
+      setError('Informe um protocolo no formato DEN-2026-0001.')
       return
     }
 
@@ -51,9 +48,10 @@ export default function AcompanharForm() {
         return
       }
       if (!resp.ok) {
-        throw new Error('Erro ao consultar denúncia')
+        throw new Error('A consulta de denúncias está indisponível no momento.')
       }
-      const data = await resp.json()
+      const data = lerAndamento(await resp.json())
+      if (!data) throw new Error('O serviço não retornou o andamento da denúncia.')
       setResult(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao consultar denúncia')
@@ -64,7 +62,7 @@ export default function AcompanharForm() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-3">
         <label htmlFor="protocolo" className="block text-xs font-semibold uppercase text-gray-600">
           Número do protocolo
         </label>
@@ -72,6 +70,7 @@ export default function AcompanharForm() {
           <input
             type="text"
             id="protocolo"
+            maxLength={24}
             value={protocolo}
             onChange={(e) => setProtocolo(e.target.value)}
             placeholder="Ex: DEN-2026-0001"
@@ -88,13 +87,13 @@ export default function AcompanharForm() {
       </form>
 
       {error && (
-        <div className="border border-red-200 bg-red-50 p-3">
+        <div role="alert" className="border border-red-200 bg-red-50 p-3">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}
 
       {result && (
-        <div className="border border-gray-200 p-5 space-y-3">
+        <div role="status" className="border border-gray-200 p-5 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <span className="block text-xs font-semibold uppercase text-gray-500 mb-1">Protocolo</span>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, FormEvent } from 'react'
+import { categorias, lerProtocolo, validarAnexo } from '@/lib/denuncia'
 
 const formatTelefone = (value: string): string => {
   return value
@@ -41,6 +42,7 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (isSubmitting) return
     setError(null)
 
     if (!formData.categoria) {
@@ -56,11 +58,18 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
       return
     }
 
+    const anexoError = anexo ? validarAnexo(anexo) : null
+    if (anexoError) {
+      setError(anexoError)
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
       const fd = new FormData()
       fd.append('anonimo', String(anonimo))
+      fd.append('termosAceitos', String(termosAceitos))
       fd.append('categoria', formData.categoria)
       fd.append('descricao', formData.descricao)
       fd.append('site', String(siteId))
@@ -84,7 +93,9 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
       }
 
       const data = await resp.json()
-      setProtocolo(data.protocolo)
+      const protocolo = lerProtocolo(data?.protocolo)
+      if (!protocolo) throw new Error('O serviço não confirmou o protocolo. Consulte o sindicato antes de reenviar.')
+      setProtocolo(protocolo)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao enviar denúncia')
     } finally {
@@ -94,7 +105,7 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
 
   if (protocolo) {
     return (
-      <div className="border-2 border-brand-600 bg-brand-50/30 p-6">
+      <div role="status" className="border-2 border-brand-600 bg-brand-50/30 p-6">
         <h3 className="text-base font-semibold text-gray-900 mb-2">Denúncia registrada</h3>
         <p className="text-sm text-gray-700 mb-4">
           Sua denúncia foi recebida e está sob análise. Guarde o protocolo abaixo —
@@ -126,12 +137,13 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
   const labelClass = 'block text-xs font-semibold uppercase text-gray-600 mb-1'
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="space-y-4">
       {/* Toggle anonimato */}
       <div className="border border-gray-200 p-3 bg-[#f2f2f2]">
         <div className="flex gap-2">
           <button
             type="button"
+            aria-pressed={anonimo}
             onClick={() => setAnonimo(true)}
             className={`flex-1 px-3 py-2 text-xs font-semibold uppercase transition ${
               anonimo
@@ -143,6 +155,7 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
           </button>
           <button
             type="button"
+            aria-pressed={!anonimo}
             onClick={() => setAnonimo(false)}
             className={`flex-1 px-3 py-2 text-xs font-semibold uppercase transition ${
               !anonimo
@@ -183,11 +196,9 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
         <label htmlFor="categoria" className={labelClass}>Tipo de denúncia *</label>
         <select id="categoria" name="categoria" value={formData.categoria} onChange={handleChange} required className={inputClass}>
           <option value="">Selecione...</option>
-          <option value="assedio-moral">Assédio moral</option>
-          <option value="assedio-sexual">Assédio sexual</option>
-          <option value="discriminacao">Discriminação</option>
-          <option value="irregularidade-trabalhista">Irregularidade trabalhista</option>
-          <option value="outra">Outra</option>
+          {categorias.map(({ id, label }) => (
+            <option key={id} value={id}>{label}</option>
+          ))}
         </select>
       </div>
 
@@ -218,11 +229,12 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
         <input
           type="file"
           id="anexo"
+          aria-describedby="anexo-ajuda"
           accept="application/pdf,image/*"
           onChange={(e) => setAnexo(e.target.files?.[0] ?? null)}
           className="w-full text-sm text-gray-700 file:mr-3 file:px-3 file:py-2 file:border-0 file:bg-brand-600 file:text-white file:text-xs file:font-semibold file:uppercase file:cursor-pointer hover:file:bg-brand-700 border border-gray-200 bg-[#f2f2f2]"
         />
-        <p className="mt-1 text-[11px] text-gray-500">Documentos ou imagens que comprovem a denúncia. PDF ou imagem, até 10MB.</p>
+        <p id="anexo-ajuda" className="mt-1 text-[11px] text-gray-500">Documentos ou imagens que comprovem a denúncia. PDF ou imagem, até 10MB.</p>
       </div>
 
       {/* Termos */}
@@ -241,7 +253,7 @@ export default function DenunciaForm({ siteId }: DenunciaFormProps) {
       </label>
 
       {error && (
-        <div className="border border-red-200 bg-red-50 p-3">
+        <div role="alert" className="border border-red-200 bg-red-50 p-3">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}

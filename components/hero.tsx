@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Button } from "./ui/button";
+import { ButtonLink } from "./ui/button-link";
 import { BadgeLink } from "./ui/badgelink";
 import type { HeroContent } from "@/types/payload";
 
@@ -45,16 +45,12 @@ export default function Hero({ content }: HeroProps) {
             </p>
 
             <div className="mt-8 flex w-full flex-col-reverse items-stretch gap-3 md:mt-12 md:flex-row md:items-start">
-              <a href={data.primaryButtonHref}>
-                <Button variant="outline">
-                  {data.primaryButtonText}
-                </Button>
-              </a>
-              <a href={data.secondaryButtonHref}>
-                <Button variant="solid">
-                  {data.secondaryButtonText}
-                </Button>
-              </a>
+              <ButtonLink href={data.primaryButtonHref} variant="outline">
+                {data.primaryButtonText}
+              </ButtonLink>
+              <ButtonLink href={data.secondaryButtonHref}>
+                {data.secondaryButtonText}
+              </ButtonLink>
             </div>
           </div>
 
@@ -65,7 +61,8 @@ export default function Hero({ content }: HeroProps) {
               src={data.imageUrl}
               alt={data.imageAlt}
               fill
-              priority
+              preload
+              sizes="(min-width: 1280px) 584px, (min-width: 1024px) 50vw, 100vw"
               unoptimized={data.imageUrl.startsWith('http')}
             />
           </div>

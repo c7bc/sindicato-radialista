@@ -1,83 +1,66 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerDenuncia, lerProtocolo } from '@/lib/denuncia'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+const CMS_TIMEOUT_MS = 15_000
 
-async function uploadAnexo(file: File): Promise<number | null> {
-  try {
-    const fd = new FormData()
-    fd.append('file', file, file.name)
-    fd.append('_payload', JSON.stringify({ alt: `anexo-denuncia-${Date.now()}` }))
-    const resp = await fetch(`${API_URL}/api/media`, {
-      method: 'POST',
-      body: fd,
-    })
-    if (!resp.ok) return null
-    const data = await resp.json()
-    return data.doc?.id ?? data.id ?? null
-  } catch {
-    return null
+async function uploadAnexo(file: File): Promise<number> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  form.append('_payload', JSON.stringify({ alt: 'Anexo da denúncia' }))
+  const response = await fetch(`${API_URL}/api/media`, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(CMS_TIMEOUT_MS),
+  })
+  if (!response.ok) throw new Error('CMS attachment upload failed')
+
+  const data = await response.json()
+  const id = data?.doc?.id ?? data?.id
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error('CMS did not confirm attachment upload')
   }
+  return id
 }
 
 export async function POST(request: NextRequest) {
+  const form = await request.formData().catch(() => null)
+  if (!form) return NextResponse.json({ error: 'Envio inválido.' }, { status: 400 })
+
+  const result = lerDenuncia(form)
+  if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 })
+
+  let anexo: number | undefined
+  if (result.anexo) {
+    try {
+      anexo = await uploadAnexo(result.anexo)
+    } catch {
+      return NextResponse.json(
+        { error: 'O anexo não pôde ser enviado. A denúncia ainda não foi registrada.' },
+        { status: 502 },
+      )
+    }
+  }
+
   try {
-    const fd = await request.formData()
-
-    const anonimo = fd.get('anonimo') === 'true'
-    const categoria = String(fd.get('categoria') || '').trim()
-    const descricao = String(fd.get('descricao') || '').trim()
-    const siteId = fd.get('site')
-
-    if (!categoria || !descricao || !siteId) {
-      return NextResponse.json({ error: 'Dados obrigatórios ausentes' }, { status: 400 })
-    }
-
-    const payload: Record<string, unknown> = {
-      categoria,
-      descricao,
-      anonimo,
-      site: Number(siteId),
-    }
-
-    if (!anonimo) {
-      const nome = String(fd.get('nome') || '').trim()
-      const email = String(fd.get('email') || '').trim()
-      const telefone = String(fd.get('telefone') || '').trim()
-      if (nome) payload.nome = nome
-      if (email) payload.email = email
-      if (telefone) payload.telefone = telefone
-    }
-
-    const empresa = String(fd.get('empresa') || '').trim()
-    if (empresa) payload.empresa = empresa
-
-    const anexoFile = fd.get('anexo')
-    if (anexoFile instanceof File && anexoFile.size > 0) {
-      const anexoId = await uploadAnexo(anexoFile)
-      if (anexoId) payload.anexo = anexoId
-    }
-
-    const resp = await fetch(`${API_URL}/api/denuncias`, {
+    const response = await fetch(`${API_URL}/api/denuncias`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...result.payload, anexo }),
+      signal: AbortSignal.timeout(CMS_TIMEOUT_MS),
     })
-
-    if (!resp.ok) {
-      const err = await resp.json().catch(() => ({}))
-      const msg = err.errors?.[0]?.message || 'Erro ao registrar denúncia'
-      return NextResponse.json({ error: msg }, { status: resp.status })
+    if (!response.ok) {
+      return NextResponse.json({ error: 'O serviço não pôde registrar a denúncia.' }, { status: 502 })
     }
 
-    const data = await resp.json()
-    const protocolo = data.doc?.protocolo ?? data.protocolo
-
-    return NextResponse.json({ protocolo })
-  } catch (err) {
-    console.error('[denuncias/create]', err)
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Erro interno' },
-      { status: 500 },
-    )
+    const data = await response.json()
+    const protocolo = lerProtocolo(data?.doc?.protocolo ?? data?.protocolo)
+    if (protocolo) return NextResponse.json({ protocolo })
+  } catch {
+    // The CMS may have recorded the report before a timeout or connection failure.
   }
+
+  return NextResponse.json({
+    error: 'O serviço não confirmou o protocolo. Consulte o sindicato antes de reenviar.',
+  }, { status: 502 })
 }
