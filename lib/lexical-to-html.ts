@@ -4,6 +4,8 @@ import { resolveMediaUrl } from './resolve-media-url'
 
 interface LexicalNode {
   type: string
+  tag?: string
+  listType?: string
   text?: string
   format?: number
   children?: LexicalNode[]
@@ -17,6 +19,7 @@ interface LexicalNode {
     blockType?: string
     // YouTubeBlock
     caption?: string
+    alinhamento?: string
     // PdfEmbedBlock
     file?: unknown
     titulo?: string
@@ -42,6 +45,17 @@ function escapeHtml(str: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+function safeUrl(value: string | undefined, allowContact = false): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value, 'https://relative.invalid')
+    const protocols = allowContact ? ['http:', 'https:', 'mailto:', 'tel:'] : ['http:', 'https:']
+    return protocols.includes(url.protocol) ? escapeHtml(value.trim()) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function formatText(text: string, format: number): string {
@@ -70,12 +84,12 @@ function extractYouTubeId(url: string): string | null {
 function renderUpload(node: LexicalNode): string {
   const media = node.value as { url?: string; alt?: string; mimeType?: string } | null
   if (!media) return ''
-  const url = resolveMediaUrl(media)
+  const url = safeUrl(resolveMediaUrl(media))
   if (!url) return ''
   const alt = escapeHtml(media.alt || '')
 
   // Upload customizado com legenda + alinhamento (definido em Posts.ts)
-  const fields = (node.fields || {}) as { caption?: string; alinhamento?: string }
+  const fields = node.fields ?? {}
   const caption = fields.caption ? escapeHtml(fields.caption) : ''
   const alignment = fields.alinhamento || 'centro'
 
@@ -91,13 +105,13 @@ function renderUpload(node: LexicalNode): string {
   // PDF upload inline (caso inserido via upload, não via PdfEmbedBlock)
   if (media.mimeType?.includes('pdf')) {
     return `<div class="my-6 ${alignClass}">
-      <iframe src="${url}#toolbar=1" class="w-full rounded-lg border border-gray-200" style="height:600px"></iframe>
+      <iframe src="${url}#toolbar=1" title="Documento PDF" loading="lazy" class="w-full rounded-lg border border-gray-200" style="height:600px"></iframe>
       ${caption ? `<p class="mt-2 text-sm text-gray-600 text-center italic">${caption}</p>` : ''}
     </div>`
   }
 
   return `<figure class="my-6 ${alignClass}">
-    <img src="${url}" alt="${alt}" class="w-full rounded-lg shadow-md" />
+    <img src="${url}" alt="${alt}" loading="lazy" class="w-full rounded-lg shadow-md" />
     ${caption ? `<figcaption class="mt-2 text-sm text-gray-600 text-center italic">${caption}</figcaption>` : ''}
   </figure>`
 }
@@ -119,6 +133,7 @@ function renderBlock(node: LexicalNode): string {
           <iframe
             src="https://www.youtube.com/embed/${videoId}"
             class="absolute inset-0 w-full h-full"
+            loading="lazy"
             frameborder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowfullscreen
@@ -131,7 +146,7 @@ function renderBlock(node: LexicalNode): string {
 
     case 'pdfEmbed': {
       const file = fields.file as { url?: string; filename?: string } | string | null | undefined
-      const url = resolveMediaUrl(file as never)
+      const url = safeUrl(resolveMediaUrl(file))
       if (!url) {
         return `<div class="my-6 p-4 bg-red-50 border border-red-200 rounded text-sm text-red-700">PDF não encontrado</div>`
       }
@@ -143,6 +158,7 @@ function renderBlock(node: LexicalNode): string {
           src="${url}#toolbar=1"
           class="w-full rounded-lg border border-gray-200 shadow-sm"
           style="height:${altura}px"
+          loading="lazy"
           title="${titulo || 'Documento PDF'}"
         ></iframe>
         <p class="mt-2 text-sm">
@@ -169,7 +185,7 @@ function convertNode(node: LexicalNode): string {
       return `<p>${paragraphContent}</p>`
 
     case 'heading':
-      const level = (node as any).tag || 'h2'
+      const level = /^h[1-6]$/.test(node.tag ?? '') ? node.tag : 'h2'
       const headingContent = node.children?.map(convertNode).join('') || ''
       return `<${level}>${headingContent}</${level}>`
 
@@ -179,12 +195,13 @@ function convertNode(node: LexicalNode): string {
 
     case 'link':
       const linkContent = node.children?.map(convertNode).join('') || ''
-      const url = node.fields?.url || node.url || '#'
+      const url = safeUrl(node.fields?.url || node.url, true)
+      if (!url) return linkContent
       const target = node.fields?.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''
       return `<a href="${url}"${target} class="text-brand-600 hover:underline">${linkContent}</a>`
 
     case 'list':
-      const listTag = (node as any).listType === 'number' ? 'ol' : 'ul'
+      const listTag = node.listType === 'number' ? 'ol' : 'ul'
       const listContent = node.children?.map(convertNode).join('') || ''
       return `<${listTag}>${listContent}</${listTag}>`
 

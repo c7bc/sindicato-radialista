@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { PUBLICATION_QUERY_LIMIT } from "@/lib/publication-search";
 import type { NavItem, PayloadMedia } from "@/types/payload";
 import { resolveMediaUrl } from "@/lib/resolve-media-url";
@@ -110,7 +111,7 @@ export default function Header({
       {/* Logo Area */}
       <div className="bg-white">
         <div className="mx-auto max-w-7xl px-6 py-6 flex items-center min-h-[100px]">
-          <a href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             {logoUrl ? (
               <img src={logoUrl} alt={logoAlt || "Logo Sindicato dos Radialistas do Pará"} className="h-20 w-auto" />
             ) : (
@@ -120,7 +121,7 @@ export default function Header({
               <span>SINDICATO DOS</span>
               <span>RADIALISTAS DO PARÁ</span>
             </div>
-          </a>
+          </Link>
         </div>
       </div>
 
